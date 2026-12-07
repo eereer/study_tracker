@@ -222,6 +222,15 @@ export function App() {
             <span>Tangent Lot</span>
             <span className="badge badge-warning">{parkedTangentsCount}</span>
           </button>
+          <a
+            className="btn btn-sm"
+            href="https://github.com/eereer/study_tracker_extension"
+            target="_blank"
+            rel="noreferrer"
+          >
+            <ExternalLink size={14} />
+            <span>Browser Extension</span>
+          </a>
           <div className="card-subtitle" style={{ padding: '4px 6px' }}>
             Signed in as <strong>{user.display_name}</strong>
           </div>

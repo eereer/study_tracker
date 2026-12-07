@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Copy, KeyRound, LogOut, RefreshCw, Save, Trash2 } from 'lucide-react';
+import { Copy, ExternalLink, KeyRound, LogOut, RefreshCw, Save, Trash2 } from 'lucide-react';
 import { formatDeadline } from '../lib/date.ts';
 import type { SemesterSettings, SyncKeyMetadata, SyncLog, User } from '../types.ts';
 
@@ -172,6 +172,28 @@ export function SettingsView({
                   ? `Created ${lastSync.created_count}, Updated ${lastSync.updated_count}, Skipped ${lastSync.skipped_count}`
                   : 'Endpoint: POST /api/sync/brightspace'}
               </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="assignment-card">
+          <div className="assignment-body">
+            <div className="row" style={{ justifyContent: 'space-between' }}>
+              <div>
+                <div className="stat-label">Companion Browser Extension (Chrome &amp; Firefox)</div>
+                <div className="deadline-official" style={{ marginTop: 4 }}>
+                  Server URL to paste in extension popup:{' '}
+                  <code className="mono">{window.location.origin}</code>
+                </div>
+              </div>
+              <a
+                className="btn btn-sm"
+                href="https://github.com/eereer/study_tracker_extension"
+                target="_blank"
+                rel="noreferrer"
+              >
+                <ExternalLink size={14} /> Download Extension Repo
+              </a>
             </div>
           </div>
         </div>

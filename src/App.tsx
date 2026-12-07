@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import {
   CalendarClock,
   CheckSquare,
+  ExternalLink,
   HeartPulse,
   LayoutDashboard,
   Lightbulb,
@@ -429,6 +430,19 @@ export function App() {
             />
           )}
         </main>
+
+        <footer className="app-footer">
+          <span>Semester OS · 48-Hour Buffer &amp; Pre-Med Tracker</span>
+          <a
+            className="footer-link"
+            href="https://github.com/eereer/study_tracker_extension"
+            target="_blank"
+            rel="noreferrer"
+          >
+            Brightspace Browser Extension (Chrome &amp; Firefox)
+            <ExternalLink size={13} />
+          </a>
+        </footer>
       </div>
 
       <TangentDrawer

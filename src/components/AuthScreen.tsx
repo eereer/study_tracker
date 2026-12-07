@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Lock, ShieldCheck, UserPlus } from 'lucide-react';
+import { ExternalLink, Lock, ShieldCheck, UserPlus } from 'lucide-react';
 import { api, ApiError } from '../lib/api.ts';
 import type { User } from '../types.ts';
 
@@ -138,6 +138,26 @@ export function AuthScreen({
             </button>
           </div>
         )}
+
+        <div
+          className="row"
+          style={{
+            justifyContent: 'center',
+            paddingTop: 12,
+            borderTop: '1px solid var(--border-subtle)',
+            fontSize: 12,
+          }}
+        >
+          <a
+            className="footer-link"
+            href="https://github.com/eereer/study_tracker_extension"
+            target="_blank"
+            rel="noreferrer"
+          >
+            Brightspace Extension (Chrome &amp; Firefox)
+            <ExternalLink size={12} />
+          </a>
+        </div>
       </div>
     </div>
   );

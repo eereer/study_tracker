@@ -1,0 +1,23 @@
+services:
+  semester-os:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: semester-os
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3002:3002"
+    environment:
+      NODE_ENV: production
+      PORT: "3002"
+      HOST: "0.0.0.0"
+      DB_PATH: /data/semester-os.db
+      PASSWORD_PEPPER: ${PASSWORD_PEPPER:-}
+      COOKIE_SECURE: ${COOKIE_SECURE:-true}
+      ALLOW_REGISTRATION: ${ALLOW_REGISTRATION:-true}
+    volumes:
+      - semester_os_data:/data
+
+volumes:
+  semester_os_data:
+    name: semester_os_data

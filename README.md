@@ -3,6 +3,8 @@
 A standalone, full-stack personal academic & pre-med command center built with zero-dependency **Node.js 24 + `node:sqlite`** on the backend and **React 19 + Vite 6 + custom CSS variables** on the frontend.
 
 > **Companion Brightspace Browser Extension:** [`study_tracker_extension`](https://github.com/eereer/study_tracker_extension) (Chrome, Edge, Brave, and Firefox MV3)
+>
+> *Note: This project is vibecoded.*
 
 ---
 

@@ -403,4 +403,134 @@ describe('Semester OS API Integration', () => {
     expect(summary.resumeReview.status).toBe('completed');
     expect(summary.advisingQuestions).toHaveLength(1);
   });
+
+  it('supports personal Self To-Do List CRUD, priority ordering, completion timestamps, and clearing completed items', async () => {
+    const client = await startTestServer();
+    clients.push(client);
+
+    const regRes = await fetch(`${client.baseUrl}/api/auth/register`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Requested-With': 'SemesterOSApp',
+      },
+      body: JSON.stringify({ username: 'todouser', password: 'password123' }),
+    });
+    const cookiePair = (regRes.headers.get('set-cookie') ?? '').split(';')[0];
+
+    const createLow = await fetch(`${client.baseUrl}/api/todos`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Cookie: cookiePair,
+        'X-Requested-With': 'SemesterOSApp',
+      },
+      body: JSON.stringify({
+        title: 'Clean desk',
+        priority: 'low',
+        category: 'personal',
+      }),
+    });
+    expect(createLow.status).toBe(201);
+    const lowJson = (await createLow.json()) as { todo: { id: number } };
+
+    const createHigh = await fetch(`${client.baseUrl}/api/todos`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Cookie: cookiePair,
+        'X-Requested-With': 'SemesterOSApp',
+      },
+      body: JSON.stringify({
+        title: 'Email lab PI',
+        priority: 'high',
+        category: 'pre-med',
+        due_date: '2026-12-10',
+        notes: 'Attach CV',
+      }),
+    });
+    expect(createHigh.status).toBe(201);
+    const highJson = (await createHigh.json()) as { todo: { id: number } };
+
+    const list1 = await fetch(`${client.baseUrl}/api/todos`, {
+      headers: { Cookie: cookiePair },
+    });
+    const list1Json = (await list1.json()) as {
+      todos: Array<{ id: number; title: string; priority: string; status: string }>;
+    };
+    expect(list1Json.todos).toHaveLength(2);
+    expect(list1Json.todos[0].title).toBe('Email lab PI');
+    expect(list1Json.todos[1].title).toBe('Clean desk');
+
+    // Complete high-priority item -> sets completed_at and sorts after pending items
+    const completeRes = await fetch(`${client.baseUrl}/api/todos/${highJson.todo.id}`, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        Cookie: cookiePair,
+        'X-Requested-With': 'SemesterOSApp',
+      },
+      body: JSON.stringify({ status: 'completed', notes: 'Sent!' }),
+    });
+    expect(completeRes.status).toBe(200);
+    const completedJson = (await completeRes.json()) as {
+      todo: { status: string; completed_at: string | null; notes: string };
+    };
+    expect(completedJson.todo.status).toBe('completed');
+    expect(completedJson.todo.completed_at).not.toBeNull();
+    expect(completedJson.todo.notes).toBe('Sent!');
+
+    // Reopen then re-complete to verify completed_at clearing
+    const reopenRes = await fetch(`${client.baseUrl}/api/todos/${highJson.todo.id}`, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        Cookie: cookiePair,
+        'X-Requested-With': 'SemesterOSApp',
+      },
+      body: JSON.stringify({ status: 'pending' }),
+    });
+    const reopenedJson = (await reopenRes.json()) as {
+      todo: { completed_at: string | null };
+    };
+    expect(reopenedJson.todo.completed_at).toBeNull();
+
+    // Mark low-priority item completed, then clear completed
+    await fetch(`${client.baseUrl}/api/todos/${lowJson.todo.id}`, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        Cookie: cookiePair,
+        'X-Requested-With': 'SemesterOSApp',
+      },
+      body: JSON.stringify({ status: 'completed' }),
+    });
+
+    const clearRes = await fetch(`${client.baseUrl}/api/todos/completed`, {
+      method: 'DELETE',
+      headers: {
+        Cookie: cookiePair,
+        'X-Requested-With': 'SemesterOSApp',
+      },
+    });
+    expect(clearRes.status).toBe(200);
+    const clearJson = (await clearRes.json()) as { deleted: number };
+    expect(clearJson.deleted).toBe(1);
+
+    // Delete remaining item by id
+    const delRes = await fetch(`${client.baseUrl}/api/todos/${highJson.todo.id}`, {
+      method: 'DELETE',
+      headers: {
+        Cookie: cookiePair,
+        'X-Requested-With': 'SemesterOSApp',
+      },
+    });
+    expect(delRes.status).toBe(200);
+
+    const listFinal = await fetch(`${client.baseUrl}/api/todos`, {
+      headers: { Cookie: cookiePair },
+    });
+    const listFinalJson = (await listFinal.json()) as { todos: unknown[] };
+    expect(listFinalJson.todos).toHaveLength(0);
+  });
 });

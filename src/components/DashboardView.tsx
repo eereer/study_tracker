@@ -1,3 +1,4 @@
+import { useState, type FormEvent } from 'react';
 import {
   ArrowRight,
   CalendarClock,
@@ -5,29 +6,60 @@ import {
   CheckCircle2,
   Clock,
   HeartPulse,
+  ListTodo,
+  Plus,
   Target,
 } from 'lucide-react';
-import { formatDeadline, formatRelativeBuffer } from '../lib/date.ts';
-import type { Assignment, ConsistencySummary, NavView, PreMedSummary } from '../types.ts';
+import { formatDateOnly, formatDeadline, formatRelativeBuffer, todayYmd } from '../lib/date.ts';
+import type {
+  Assignment,
+  ConsistencySummary,
+  NavView,
+  PreMedSummary,
+  TodoItem,
+} from '../types.ts';
 
 interface DashboardViewProps {
   assignments: Assignment[];
+  todos: TodoItem[];
   consistency: ConsistencySummary | null;
   premed: PreMedSummary | null;
   onToggleStatus: (assignment: Assignment) => Promise<void>;
+  onToggleTodo: (todo: TodoItem) => Promise<void>;
+  onQuickAddTodo: (title: string) => Promise<void>;
   onNavigate: (view: NavView) => void;
 }
 
 export function DashboardView({
   assignments,
+  todos,
   consistency,
   premed,
   onToggleStatus,
+  onToggleTodo,
+  onQuickAddTodo,
   onNavigate,
 }: DashboardViewProps) {
+  const [quickTodo, setQuickTodo] = useState('');
+  const [addingTodo, setAddingTodo] = useState(false);
+
   const upcoming = assignments
     .filter((a) => a.status !== 'completed')
     .slice(0, 6);
+  const openTodos = todos.filter((t) => t.status === 'pending').slice(0, 5);
+  const today = todayYmd();
+
+  async function handleQuickTodoSubmit(e: FormEvent) {
+    e.preventDefault();
+    if (!quickTodo.trim()) return;
+    setAddingTodo(true);
+    try {
+      await onQuickAddTodo(quickTodo.trim());
+      setQuickTodo('');
+    } finally {
+      setAddingTodo(false);
+    }
+  }
 
   const currentWeek = consistency?.currentWeek;
   const targetPct = consistency?.targetPct ?? 80;
@@ -263,6 +295,84 @@ export function DashboardView({
                     </div>
                     <div className="deadline-official">
                       Official Deadline: {formatDeadline(item.official_due_date)} · Source: {item.source}
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* Self To-Do List Quick Card */}
+      <div className="card stack">
+        <div className="card-header" style={{ marginBottom: 4 }}>
+          <div>
+            <h2 className="card-title">
+              <ListTodo size={17} color="var(--accent-primary)" />
+              Self To-Do List
+            </h2>
+            <p className="card-subtitle">
+              Quick-capture personal tasks alongside your coursework.
+            </p>
+          </div>
+          <button
+            type="button"
+            className="btn btn-sm"
+            onClick={() => onNavigate('todos')}
+          >
+            View All <ArrowRight size={14} />
+          </button>
+        </div>
+
+        <form onSubmit={handleQuickTodoSubmit} className="row">
+          <input
+            className="input"
+            style={{ flex: 1 }}
+            value={quickTodo}
+            onChange={(e) => setQuickTodo(e.target.value)}
+            placeholder="Quick add a personal to-do..."
+          />
+          <button type="submit" className="btn btn-primary btn-sm" disabled={addingTodo}>
+            <Plus size={14} /> {addingTodo ? 'Adding...' : 'Add'}
+          </button>
+        </form>
+
+        {openTodos.length === 0 ? (
+          <p className="card-subtitle">No open personal to-dos right now.</p>
+        ) : (
+          <div className="stack">
+            {openTodos.map((todo) => {
+              const isOverdue = Boolean(todo.due_date && todo.due_date < today);
+              const priorityBadge =
+                todo.priority === 'high'
+                  ? 'badge-danger'
+                  : todo.priority === 'medium'
+                    ? 'badge-warning'
+                    : 'badge-accent';
+
+              return (
+                <div key={todo.id} className="assignment-card">
+                  <button
+                    type="button"
+                    className={`check-btn ${todo.status === 'completed' ? 'checked' : ''}`}
+                    aria-label={`Complete ${todo.title}`}
+                    onClick={() => onToggleTodo(todo)}
+                  >
+                    {todo.status === 'completed' && <Check size={14} />}
+                  </button>
+                  <div className="assignment-body">
+                    <div className="row" style={{ justifyContent: 'space-between' }}>
+                      <span style={{ fontWeight: 600, fontSize: 14 }}>{todo.title}</span>
+                      <div className="row">
+                        <span className={`badge ${priorityBadge}`}>{todo.priority}</span>
+                        <span className="badge badge-purple">{todo.category}</span>
+                        {todo.due_date && (
+                          <span className={`badge ${isOverdue ? 'badge-danger' : ''}`}>
+                            Due {formatDateOnly(todo.due_date)}
+                          </span>
+                        )}
+                      </div>
                     </div>
                   </div>
                 </div>

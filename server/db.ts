@@ -145,6 +145,20 @@ export function createDatabase(customPath?: string): DatabaseSync {
       updated_at TEXT NOT NULL
     );
 
+    CREATE TABLE IF NOT EXISTS todos (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      title TEXT NOT NULL,
+      notes TEXT NOT NULL DEFAULT '',
+      category TEXT NOT NULL DEFAULT 'personal',
+      priority TEXT NOT NULL DEFAULT 'medium',
+      due_date TEXT,
+      status TEXT NOT NULL DEFAULT 'pending',
+      completed_at TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
     CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id);
     CREATE INDEX IF NOT EXISTS idx_assignments_user_personal_due ON assignments(user_id, personal_due_date);
     CREATE INDEX IF NOT EXISTS idx_assignments_user_official_due ON assignments(user_id, official_due_date);
@@ -152,6 +166,7 @@ export function createDatabase(customPath?: string): DatabaseSync {
     CREATE INDEX IF NOT EXISTS idx_lhc_hours_user_date ON lhc_hours(user_id, entry_date);
     CREATE INDEX IF NOT EXISTS idx_rso_events_user_date ON rso_events(user_id, event_date);
     CREATE INDEX IF NOT EXISTS idx_advising_questions_user_status ON advising_questions(user_id, status);
+    CREATE INDEX IF NOT EXISTS idx_todos_user_status ON todos(user_id, status);
   `);
 
   return db;

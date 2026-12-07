@@ -5,6 +5,7 @@ import {
   HeartPulse,
   LayoutDashboard,
   Lightbulb,
+  ListTodo,
   Menu,
   Moon,
   Settings,
@@ -19,6 +20,7 @@ import { PreMedTrackerView } from './components/PreMedTrackerView.tsx';
 import { SettingsView } from './components/SettingsView.tsx';
 import { SundayPreviewView } from './components/SundayPreviewView.tsx';
 import { TangentDrawer } from './components/TangentDrawer.tsx';
+import { TodosView } from './components/TodosView.tsx';
 import { api } from './lib/api.ts';
 import { loadPreferences, savePreferences, type StoredPreferences } from './lib/storage.ts';
 import type {
@@ -31,12 +33,14 @@ import type {
   SyncKeyMetadata,
   SyncLog,
   Tangent,
+  TodoItem,
   User,
 } from './types.ts';
 
 const NAV_ITEMS: Array<{ id: NavView; label: string; icon: typeof LayoutDashboard }> = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { id: 'assignments', label: '48h Buffer', icon: CheckSquare },
+  { id: 'todos', label: 'To-Do List', icon: ListTodo },
   { id: 'sunday-preview', label: 'Sunday Preview', icon: CalendarClock },
   { id: 'boundary-timer', label: 'Boundary Timer', icon: ShieldAlert },
   { id: 'premed', label: 'Week-10 & Pre-Med', icon: HeartPulse },
@@ -53,6 +57,7 @@ export function App() {
   const [registrationEnabled, setRegistrationEnabled] = useState(true);
 
   const [assignments, setAssignments] = useState<Assignment[]>([]);
+  const [todos, setTodos] = useState<TodoItem[]>([]);
   const [consistency, setConsistency] = useState<ConsistencySummary | null>(null);
   const [tangents, setTangents] = useState<Tangent[]>([]);
   const [revisionSessions, setRevisionSessions] = useState<RevisionSession[]>([]);
@@ -72,6 +77,7 @@ export function App() {
       setGlobalError(null);
       const [
         assignmentsRes,
+        todosRes,
         consistencyRes,
         tangentsRes,
         sessionsRes,
@@ -81,6 +87,7 @@ export function App() {
         syncStatusRes,
       ] = await Promise.all([
         api.getAssignments(),
+        api.getTodos(),
         api.getConsistency(6),
         api.getTangents(),
         api.getRevisionSessions(),
@@ -91,6 +98,7 @@ export function App() {
       ]);
 
       setAssignments(assignmentsRes.assignments);
+      setTodos(todosRes.todos);
       setConsistency(consistencyRes);
       setTangents(tangentsRes.tangents);
       setRevisionSessions(sessionsRes.sessions);
@@ -262,10 +270,47 @@ export function App() {
           {prefs.activeView === 'dashboard' && (
             <DashboardView
               assignments={assignments}
+              todos={todos}
               consistency={consistency}
               premed={premed}
               onToggleStatus={handleToggleAssignmentStatus}
+              onToggleTodo={async (todo) => {
+                const next = todo.status === 'completed' ? 'pending' : 'completed';
+                await api.updateTodo(todo.id, { status: next });
+                await refreshData();
+              }}
+              onQuickAddTodo={async (title) => {
+                await api.createTodo({ title });
+                await refreshData();
+              }}
               onNavigate={(view) => updatePrefs({ activeView: view })}
+            />
+          )}
+
+          {prefs.activeView === 'todos' && (
+            <TodosView
+              todos={todos}
+              onCreate={async (payload) => {
+                await api.createTodo(payload);
+                await refreshData();
+              }}
+              onToggleStatus={async (todo) => {
+                const next = todo.status === 'completed' ? 'pending' : 'completed';
+                await api.updateTodo(todo.id, { status: next });
+                await refreshData();
+              }}
+              onUpdateNotes={async (id, notes) => {
+                await api.updateTodo(id, { notes });
+                await refreshData();
+              }}
+              onDelete={async (id) => {
+                await api.deleteTodo(id);
+                await refreshData();
+              }}
+              onClearCompleted={async () => {
+                await api.clearCompletedTodos();
+                await refreshData();
+              }}
             />
           )}
 

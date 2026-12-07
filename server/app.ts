@@ -69,6 +69,8 @@ const VALID_ITEM_TYPES = new Set(['assignment', 'quiz', 'content', 'lecture']);
 const VALID_RESUME_STATUSES = new Set(['not_started', 'scheduled', 'completed']);
 const VALID_ADVISING_STATUSES = new Set(['open', 'asked', 'resolved']);
 const VALID_TANGENT_STATUSES = new Set(['parked', 'reviewed']);
+const VALID_TODO_PRIORITIES = new Set(['low', 'medium', 'high']);
+const VALID_TODO_STATUSES = new Set(['pending', 'completed']);
 
 function isCookieSecure(req: IncomingMessage, isProd: boolean): boolean {
   if (process.env.COOKIE_SECURE === 'true') return true;
@@ -772,6 +774,160 @@ export function createAppServer(options: AppServerOptions): http.Server {
           assignmentId,
           user.id
         );
+        sendJson(res, 200, { ok: true });
+        return;
+      }
+    }
+
+    // --- Personal Self To-Do List ---
+    if (pathname === '/api/todos' && method === 'GET') {
+      const todos = db
+        .prepare(
+          `SELECT * FROM todos WHERE user_id = ?
+           ORDER BY
+             CASE status WHEN 'pending' THEN 0 ELSE 1 END,
+             CASE priority WHEN 'high' THEN 0 WHEN 'medium' THEN 1 ELSE 2 END,
+             CASE WHEN due_date IS NULL THEN 1 ELSE 0 END,
+             due_date ASC,
+             id DESC`
+        )
+        .all(user.id);
+      sendJson(res, 200, { todos });
+      return;
+    }
+
+    if (pathname === '/api/todos' && method === 'POST') {
+      const body = await readJsonBody<{
+        title?: string;
+        notes?: string;
+        category?: string;
+        priority?: string;
+        due_date?: string | null;
+      }>(req);
+
+      const title = (body.title ?? '').trim();
+      if (!title) {
+        sendError(res, 400, 'title is required');
+        return;
+      }
+
+      const notes = typeof body.notes === 'string' ? body.notes.trim() : '';
+      const category = (body.category ?? 'personal').trim() || 'personal';
+      const priority =
+        typeof body.priority === 'string' && VALID_TODO_PRIORITIES.has(body.priority)
+          ? body.priority
+          : 'medium';
+
+      let dueDate: string | null = null;
+      if (typeof body.due_date === 'string' && body.due_date.trim()) {
+        if (!isValidDateOnly(body.due_date.trim())) {
+          sendError(res, 400, 'due_date must be YYYY-MM-DD');
+          return;
+        }
+        dueDate = body.due_date.trim();
+      }
+
+      const nowIso = new Date().toISOString();
+      const ins = db
+        .prepare(
+          `INSERT INTO todos (user_id, title, notes, category, priority, due_date, status, completed_at, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, 'pending', NULL, ?, ?)`
+        )
+        .run(user.id, title, notes, category, priority, dueDate, nowIso, nowIso);
+
+      const todo = db
+        .prepare('SELECT * FROM todos WHERE id = ? AND user_id = ?')
+        .get(Number(ins.lastInsertRowid), user.id);
+      sendJson(res, 201, { todo });
+      return;
+    }
+
+    if (pathname === '/api/todos/completed' && method === 'DELETE') {
+      const del = db
+        .prepare("DELETE FROM todos WHERE user_id = ? AND status = 'completed'")
+        .run(user.id);
+      sendJson(res, 200, { ok: true, deleted: Number(del.changes) });
+      return;
+    }
+
+    const todoId = parseIdParam(pathname, '/api/todos/');
+    if (todoId !== null) {
+      const existing = db
+        .prepare('SELECT * FROM todos WHERE id = ? AND user_id = ?')
+        .get(todoId, user.id) as
+        | {
+            id: number;
+            title: string;
+            notes: string;
+            category: string;
+            priority: string;
+            due_date: string | null;
+            status: string;
+            completed_at: string | null;
+          }
+        | undefined;
+
+      if (!existing) {
+        sendError(res, 404, 'To-do item not found');
+        return;
+      }
+
+      if (method === 'PATCH') {
+        const body = await readJsonBody<{
+          title?: string;
+          notes?: string;
+          category?: string;
+          priority?: string;
+          due_date?: string | null;
+          status?: string;
+        }>(req);
+
+        const nowIso = new Date().toISOString();
+        const title =
+          typeof body.title === 'string' && body.title.trim() ? body.title.trim() : existing.title;
+        const notes = typeof body.notes === 'string' ? body.notes : existing.notes;
+        const category =
+          typeof body.category === 'string' && body.category.trim()
+            ? body.category.trim()
+            : existing.category;
+        const priority =
+          typeof body.priority === 'string' && VALID_TODO_PRIORITIES.has(body.priority)
+            ? body.priority
+            : existing.priority;
+
+        let dueDate = existing.due_date;
+        if (body.due_date === null || body.due_date === '') {
+          dueDate = null;
+        } else if (typeof body.due_date === 'string') {
+          if (!isValidDateOnly(body.due_date.trim())) {
+            sendError(res, 400, 'due_date must be YYYY-MM-DD');
+            return;
+          }
+          dueDate = body.due_date.trim();
+        }
+
+        let status = existing.status;
+        let completedAt = existing.completed_at;
+        if (typeof body.status === 'string' && VALID_TODO_STATUSES.has(body.status)) {
+          status = body.status;
+          completedAt = status === 'completed' ? existing.completed_at ?? nowIso : null;
+        }
+
+        db.prepare(
+          `UPDATE todos
+           SET title = ?, notes = ?, category = ?, priority = ?, due_date = ?, status = ?, completed_at = ?, updated_at = ?
+           WHERE id = ? AND user_id = ?`
+        ).run(title, notes, category, priority, dueDate, status, completedAt, nowIso, todoId, user.id);
+
+        const updated = db
+          .prepare('SELECT * FROM todos WHERE id = ? AND user_id = ?')
+          .get(todoId, user.id);
+        sendJson(res, 200, { todo: updated });
+        return;
+      }
+
+      if (method === 'DELETE') {
+        db.prepare('DELETE FROM todos WHERE id = ? AND user_id = ?').run(todoId, user.id);
         sendJson(res, 200, { ok: true });
         return;
       }

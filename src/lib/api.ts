@@ -11,6 +11,9 @@ import type {
   SyncKeyMetadata,
   SyncLog,
   Tangent,
+  TodoItem,
+  TodoPriority,
+  TodoStatus,
   User,
 } from '../types.ts';
 
@@ -100,6 +103,38 @@ export const api = {
     }),
   deleteAssignment: (id: number) =>
     request<{ ok: boolean }>(`/api/assignments/${id}`, { method: 'DELETE' }),
+
+  getTodos: () => request<{ todos: TodoItem[] }>('/api/todos'),
+  createTodo: (payload: {
+    title: string;
+    notes?: string;
+    category?: string;
+    priority?: TodoPriority;
+    due_date?: string | null;
+  }) =>
+    request<{ todo: TodoItem }>('/api/todos', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  updateTodo: (
+    id: number,
+    payload: Partial<{
+      title: string;
+      notes: string;
+      category: string;
+      priority: TodoPriority;
+      due_date: string | null;
+      status: TodoStatus;
+    }>
+  ) =>
+    request<{ todo: TodoItem }>(`/api/todos/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+  deleteTodo: (id: number) =>
+    request<{ ok: boolean }>(`/api/todos/${id}`, { method: 'DELETE' }),
+  clearCompletedTodos: () =>
+    request<{ ok: boolean; deleted: number }>('/api/todos/completed', { method: 'DELETE' }),
 
   getConsistency: (weeks = 6) =>
     request<ConsistencySummary>(`/api/analytics/consistency?weeks=${weeks}`),

@@ -3,6 +3,7 @@ export type ThemeMode = 'light' | 'dark';
 export type NavView =
   | 'dashboard'
   | 'assignments'
+  | 'todos'
   | 'sunday-preview'
   | 'boundary-timer'
   | 'premed'
@@ -183,4 +184,21 @@ export interface SyncLog {
   updated_count: number;
   skipped_count: number;
   synced_at: string;
+}
+
+export type TodoPriority = 'low' | 'medium' | 'high';
+export type TodoStatus = 'pending' | 'completed';
+
+export interface TodoItem {
+  id: number;
+  user_id: number;
+  title: string;
+  notes: string;
+  category: string;
+  priority: TodoPriority;
+  due_date: string | null;
+  status: TodoStatus;
+  completed_at: string | null;
+  created_at: string;
+  updated_at: string;
 }

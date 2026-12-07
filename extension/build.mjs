@@ -80,7 +80,7 @@ function baseManifest() {
     description:
       'One-click sync of WMU Elearning (Brightspace) assignments, quizzes, and due dates into Semester OS.',
     permissions: ['storage', 'activeTab', 'scripting'],
-    host_permissions: ['http://localhost/*', 'http://127.0.0.1/*', 'https://*/*'],
+    host_permissions: ['http://localhost/*', 'http://127.0.0.1/*', 'http://*/*', 'https://*/*'],
     icons: {
       16: 'icons/icon-16.png',
       48: 'icons/icon-48.png',
